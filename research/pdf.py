@@ -5,7 +5,7 @@ Publication-quality PDF modelled on Goldman Sachs / JPMorgan / BlackRock
 macro research notes. Uses ReportLab Platypus flowables with a centralised
 design system (``pdf_styles``).
 
-Guarantees exact 6-page institutional layout structure without single-row splits
+Guarantees exact 7-page institutional layout structure without single-row splits
 or orphaned overflow pages.
 
 **Contract** — ``build_pdf_report()`` signature is unchanged from the
@@ -40,16 +40,37 @@ _SYMBOL_MAP = {
 }
 
 _AMP_RE = re.compile(r'&(?!(amp|lt|gt|quot|apos|bull|#\d+|#x[0-9a-fA-F]+);)')
+_ALLOWED_TAG_RE = re.compile(
+    r'(</?(?:b|i|u|bullet)>|<br\s*/?>|<font(?:\s+[a-zA-Z_][a-zA-Z0-9_]*=(?:"[^"]*"|\'[^\']*\'|[^\s>]+))*\s*>|</font>)',
+    re.IGNORECASE,
+)
 
 
 def _clean(val) -> str:
-    """Sanitise strings for ReportLab XML paragraphs."""
+    """Sanitise plain strings for ReportLab XML paragraphs."""
     if val is None:
         return ""
     text = str(val)
     for sym, rep in _SYMBOL_MAP.items():
         text = text.replace(sym, rep)
-    return _AMP_RE.sub('&amp;', text)
+    text = _AMP_RE.sub('&amp;', text)
+    return text.replace('<', '&lt;').replace('>', '&gt;')
+
+
+def _clean_markup(val) -> str:
+    """Sanitise narrative strings while preserving allowlisted ReportLab XML tags."""
+    if val is None:
+        return ""
+    parts = _ALLOWED_TAG_RE.split(str(val))
+    out = []
+    for i, part in enumerate(parts):
+        if not part:
+            continue
+        if i % 2 == 1:
+            out.append(part)
+        else:
+            out.append(_clean(part))
+    return ''.join(out)
 
 
 def _fmt_delta(val, is_pct: bool = False):
@@ -229,7 +250,7 @@ def build_pdf_report(data, analysis, insights, market_insights, narrative,
          Paragraph(f'<b>{conf_label}</b>', S.BODY),
          Paragraph(conf_disp, S.BODY)],
         [Paragraph('<b>Macro Score</b>', S.BODY),
-         Paragraph(f'{m_score:+.2f}' if m_score is not None else 'N/A', S.BODY),
+         Paragraph(f'{m_score:+.2f}' if m_score is not None and not pd.isna(m_score) else 'N/A', S.BODY),
          Paragraph('<b>Primary Risk</b>', S.BODY),
          Paragraph(_clean(primary_risk), S.BODY)],
         [Paragraph('<b>Investment View</b>', S.BODY),
@@ -258,7 +279,7 @@ def build_pdf_report(data, analysis, insights, market_insights, narrative,
     raw_exec = narrative.get('executive_summary', '')
     lines = [l.strip() for l in raw_exec.replace('<br/>', '\n').split('\n') if l.strip()]
     for line in lines:
-        el.append(Paragraph(_clean(line), S.BODY))
+        el.append(Paragraph(_clean_markup(line), S.BODY))
 
     el.append(Spacer(1, 4))
 
@@ -316,13 +337,13 @@ def build_pdf_report(data, analysis, insights, market_insights, narrative,
                if analogues and analogues.get('averages') else 'N/A')
     mkt_score = (market_insights.get('market_score', 50)
                  if isinstance(market_insights, dict) else 50)
-    m_str = f'{m_score:+.2f}' if m_score is not None else 'N/A'
+    m_str = f'{m_score:+.2f}' if m_score is not None and not pd.isna(m_score) else 'N/A'
     m_interp_short = data.get('macro_contrib', {}).get('macro_interpretation', 'Neutral')
 
     kpi_cards = [
-        S.kpi_card('Macro Score', m_str, m_interp_short),
+        S.kpi_card('Macro Score', m_str, _clean(m_interp_short)),
         S.kpi_card('Market Score', f'{mkt_score:.0f}', _score_label(mkt_score)),
-        S.kpi_card('Historical Similarity', sim_str),
+        S.kpi_card('Historical Similarity', _clean(sim_str)),
         S.kpi_card('Transition Risk', f"{insights['highest_transition_prob']:.0f}%"),
     ]
     kpi_strip = Table([kpi_cards], colWidths=[S.CONTENT_W / 4] * 4)
@@ -421,7 +442,7 @@ def build_pdf_report(data, analysis, insights, market_insights, narrative,
         dev_bullets = []
         dev_bullets.append(
             f"The economy is currently in the <b>{_clean(data['quadrant'])}</b> regime "
-            f"with a macro score of <b>{m_score:+.2f}</b>." if m_score is not None else
+            f"with a macro score of <b>{m_score:+.2f}</b>." if m_score is not None and not pd.isna(m_score) else
             f"The economy is currently in the <b>{_clean(data['quadrant'])}</b> regime.")
         dur = analysis.get('current_duration', '')
         if dur:
@@ -624,7 +645,7 @@ def build_pdf_report(data, analysis, insights, market_insights, narrative,
     interp_text = narrative.get('interpretation', '')
     interp_paragraphs = [p.strip() for p in interp_text.split('\n\n') if p.strip()]
     for p in interp_paragraphs:
-        el.append(Paragraph(_clean(p), S.BODY))
+        el.append(Paragraph(_clean_markup(p), S.BODY))
 
     el.append(S.small_spacer())
     el.append(S.section_heading(11, 'Core Macro Risks'))
@@ -766,7 +787,7 @@ def build_pdf_report(data, analysis, insights, market_insights, narrative,
     meth_text = narrative.get('methodology', '')
     meth_lines = [l.strip() for l in meth_text.split('\n') if l.strip()]
     for line in meth_lines:
-        el.append(Paragraph(_clean(line), S.BODY))
+        el.append(Paragraph(_clean_markup(line), S.BODY))
 
     el.append(S.small_spacer())
 

@@ -12,7 +12,6 @@ from __future__ import annotations
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import inch
 from reportlab.platypus import (
     Paragraph, Spacer, Table, TableStyle, HRFlowable,
 )

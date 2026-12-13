@@ -12,7 +12,7 @@ steps, the others effectively never), so the live blend is the full 40/35/25.
 Empirical Backtest Note (India, full sample 2007-2026):
 - Momentum 67.7%, Analogues 63.3%, Macro Drivers 65.9%; blended 71.2%.
 - Held-out (2019-2026) blended accuracy is 68.2%.
-- The same blend on US scores 56.3% full-sample / 51.8% held-out. The signal
+- The same blend on US scores 55.0% full-sample / 54.1% held-out. The signal
   ranking inverts there (Momentum is India's strongest and the US's weakest),
   but per-market re-fitting failed held-out evaluation -- see config.markets.
 """
@@ -156,6 +156,8 @@ class ForecastingEngine:
             'method_contributions': method_contributions,
             'residual_std': residual_std
         }
+        if macro_contrib is not None:
+            result['macro_contrib'] = macro_contrib
         result.update(forecasts)
         return result
 

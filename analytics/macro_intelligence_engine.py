@@ -10,15 +10,17 @@ class MacroIntelligenceEngine:
     """
 
     @staticmethod
-    def evaluate_indicators(df: pd.DataFrame, idx: int) -> dict:
+    def evaluate_indicators(df: pd.DataFrame, idx: int, macro_series: dict | None = None) -> dict:
         """Evaluate the state of each macro driver at the given index using rolling Z-scores."""
-        try:
-            from ..config import MACRO_SERIES
-        except ImportError:
-            from config import MACRO_SERIES
+        if macro_series is None:
+            try:
+                from ..config import MACRO_SERIES
+            except ImportError:
+                from config import MACRO_SERIES
+            macro_series = MACRO_SERIES
         
         evaluations = {}
-        for name in MACRO_SERIES.keys():
+        for name in macro_series.keys():
             if name in ['Yield 10Y', 'Yield Short']:
                 continue
                 
@@ -76,7 +78,7 @@ class MacroIntelligenceEngine:
             
             yoy_val = np.nan
             base_col = f"{name}_Base"
-            info = MACRO_SERIES.get(name)
+            info = macro_series.get(name)
             if base_col in df.columns:
                 if info and info.transformation == 'yoy':
                     yoy_val = df[base_col].iloc[idx]
@@ -130,9 +132,16 @@ class MacroIntelligenceEngine:
         return evaluations
 
     @staticmethod
-    def assign_contribution(df: pd.DataFrame, idx: int) -> dict:
+    def assign_contribution(df: pd.DataFrame, idx: int, macro_series: dict | None = None) -> dict:
         """Calculate the overall Macro Score and rank the indicators."""
-        evals = MacroIntelligenceEngine.evaluate_indicators(df, idx)
+        if macro_series is None:
+            try:
+                from ..config import MACRO_SERIES
+            except ImportError:
+                from config import MACRO_SERIES
+            macro_series = MACRO_SERIES
+
+        evals = MacroIntelligenceEngine.evaluate_indicators(df, idx, macro_series=macro_series)
         
         drivers = []
         for name, data in evals.items():
@@ -146,12 +155,7 @@ class MacroIntelligenceEngine:
         # Sort by impact score (highest positive first)
         drivers.sort(key=lambda x: x['score'], reverse=True)
         
-        try:
-            from ..config import MACRO_SERIES
-        except ImportError:
-            from config import MACRO_SERIES
-            
-        total_expected_drivers = len([k for k in MACRO_SERIES.keys() if k not in ['Yield 10Y', 'Yield Short']])
+        total_expected_drivers = len([k for k in macro_series.keys() if k not in ['Yield 10Y', 'Yield Short']])
         valid_drivers = [d for name, d in evals.items() if d['state'] != 'Unknown']
         missing_count = total_expected_drivers - len(valid_drivers)
         

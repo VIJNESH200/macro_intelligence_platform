@@ -1,5 +1,4 @@
 import pandas as pd
-import numpy as np
 
 def classify_rrg_quadrant(rs_ratio: float, rs_momentum: float) -> str:
     """

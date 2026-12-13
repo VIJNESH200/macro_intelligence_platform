@@ -44,8 +44,145 @@
       "source": "FRED (Offline Bundled)",
       "last_updated": "N/A",
       "cache_status": "Offline [OK]"
+    },
+    "ICI": {
+      "value": 5.0,
+      "release_date": "Jun 2026",
+      "source": "ici (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "CPI": {
+      "value": 4.38,
+      "release_date": "Jun 2026",
+      "source": "imf (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Yield 10Y": {
+      "value": 7.02,
+      "release_date": "May 2026",
+      "source": "rbi (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Yield Short": {
+      "value": 5.39,
+      "release_date": "May 2026",
+      "source": "rbi (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Yield Spread": {
+      "value": 1.63,
+      "release_date": "May 2026",
+      "source": "yield (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Real Policy Rate": {
+      "value": 0.87,
+      "release_date": "Jul 2026",
+      "source": "rbi (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Sensex": {
+      "value": 76059.77,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Nifty 50": {
+      "value": 23767.45,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Nifty Bank": {
+      "value": 56693.5,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "S&P 500": {
+      "value": 7411.98,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Nasdaq 100": {
+      "value": 28128.34,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "India 10Y Yield": {
+      "value": 7.02,
+      "release_date": "May 2026",
+      "source": "FRED (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "US 10Y Yield": {
+      "value": 4.68,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "USD/INR": {
+      "value": 96.56,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Gold": {
+      "value": 4067.6,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "Brent Crude": {
+      "value": 96.78,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
+    },
+    "India VIX": {
+      "value": 14.03,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Offline Bundled)",
+      "last_updated": "N/A",
+      "cache_status": "Offline [OK]",
+      "schema_ok": true
     }
   },
+  "data_mode": "offline_bundled",
   "projected_path": [
     [
       101.69368556544184,

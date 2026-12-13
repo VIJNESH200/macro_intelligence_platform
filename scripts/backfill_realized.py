@@ -21,7 +21,11 @@ except ImportError:
     from macro_intel import load_macro_data, compute_features
 
 
-def backfill_realized_outcomes(ledger_path: str = None) -> str:
+def backfill_realized_outcomes(
+    ledger_path: str = None,
+    offline: bool = True,
+    allow_fallback: bool = False,
+) -> str:
     """Read ledger, compute actual historical outcomes for past entries, and update realized columns."""
     if ledger_path is None:
         ledger_path = os.path.join(REPO_ROOT, 'docs', 'live_track_record.csv')
@@ -30,7 +34,13 @@ def backfill_realized_outcomes(ledger_path: str = None) -> str:
         print(f"[*] Ledger file not found at {ledger_path}. Nothing to back-fill.")
         return ledger_path
 
-    bundle = load_macro_data(offline=True)
+    try:
+        bundle = load_macro_data(market='INDIA', offline=offline)
+    except Exception as exc:
+        if offline or not allow_fallback:
+            raise
+        print(f"[!] Live backfill load failed ({exc}); falling back to offline bundled data.")
+        bundle = load_macro_data(market='INDIA', offline=True)
     bundle = compute_features(bundle)
     df = bundle.df
 
@@ -80,6 +90,12 @@ def backfill_realized_outcomes(ledger_path: str = None) -> str:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Back-fill realized outcomes in live track record.")
     parser.add_argument('--ledger', default='docs/live_track_record.csv', help="Ledger CSV path.")
+    parser.add_argument('--live', action='store_true', help="Run in live fetch mode (default: offline).")
+    parser.add_argument('--allow-fallback', action='store_true', help="Fall back to offline data if live fetch fails.")
     args = parser.parse_args()
 
-    backfill_realized_outcomes(ledger_path=args.ledger)
+    backfill_realized_outcomes(
+        ledger_path=args.ledger,
+        offline=not args.live,
+        allow_fallback=args.allow_fallback,
+    )

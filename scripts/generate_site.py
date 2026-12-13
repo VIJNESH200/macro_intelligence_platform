@@ -24,21 +24,35 @@ def _load_market(json_path: str) -> dict | None:
 
 def _render_market_card(data: dict, market_id: str) -> str:
     """Render the HTML card grid and provider table for one market."""
-    regime = data.get('current_regime', 'Unknown')
-    conviction = data.get('conviction', 0.0)
-    as_of = data.get('as_of', 'N/A')
+    regime_raw = data.get('current_regime', 'Unknown')
+    regime = html.escape(str(regime_raw))
+    conviction = html.escape(str(data.get('conviction', 0.0)))
+    as_of = html.escape(str(data.get('as_of', 'N/A')))
     health_dict = data.get('data_health', {})
+    data_mode = data.get('data_mode', 'unknown')
+
+    mode_labels = {
+        'live': ('LIVE DATA', '#166534', '#dcfce7'),
+        'live_with_fallback': ('LIVE (PARTIAL FALLBACK)', '#92400e', '#fef3c7'),
+        'offline_fallback': ('OFFLINE FALLBACK (LIVE FETCH FAILED)', '#991b1b', '#fee2e2'),
+        'bundled_fallback': ('BUNDLED FALLBACK', '#991b1b', '#fee2e2'),
+        'offline_bundled': ('OFFLINE BUNDLED', '#334155', '#e2e8f0'),
+    }
+    mode_text, mode_fg, mode_bg = mode_labels.get(
+        data_mode, ('SOURCE: ' + str(data_mode).upper(), '#334155', '#e2e8f0')
+    )
 
     f6m = data.get('forecasts', {}).get('6m', {})
-    f6m_x = f6m.get('x', 'N/A')
-    f6m_y = f6m.get('y', 'N/A')
-    f6m_quad = f6m.get('quadrant', 'N/A')
+    f6m_x = html.escape(str(f6m.get('x', 'N/A')))
+    f6m_y = html.escape(str(f6m.get('y', 'N/A')))
+    f6m_quad_raw = f6m.get('quadrant', 'N/A')
+    f6m_quad = html.escape(str(f6m_quad_raw))
 
     f3m = data.get('forecasts', {}).get('3m', {})
-    f3m_quad = f3m.get('quadrant', 'N/A')
+    f3m_quad = html.escape(str(f3m.get('quadrant', 'N/A')))
 
     f9m = data.get('forecasts', {}).get('9m', {})
-    f9m_quad = f9m.get('quadrant', 'N/A')
+    f9m_quad = html.escape(str(f9m.get('quadrant', 'N/A')))
 
     regime_colors = {
         'Expansion': '#1b5e20',
@@ -46,7 +60,8 @@ def _render_market_card(data: dict, market_id: str) -> str:
         'Contraction': '#b71c1c',
         'Recovery': '#0d47a1'
     }
-    regime_bg = regime_colors.get(regime, '#333333')
+    regime_bg = regime_colors.get(regime_raw, '#333333')
+    f6m_color = regime_colors.get(f6m_quad_raw, '#f8fafc')
 
     health_rows = ""
     for series_name, meta in health_dict.items():
@@ -64,6 +79,9 @@ def _render_market_card(data: dict, market_id: str) -> str:
         """
 
     return f"""
+        <div style="margin-bottom:1rem;">
+            <span style="display:inline-block; padding:0.25rem 0.65rem; border-radius:999px; font-size:0.75rem; font-weight:700; letter-spacing:0.04em; color:{mode_fg}; background:{mode_bg};">{html.escape(mode_text)}</span>
+        </div>
         <div class="grid">
             <div class="card">
                 <h3>Current Regime</h3>
@@ -77,7 +95,7 @@ def _render_market_card(data: dict, market_id: str) -> str:
             </div>
             <div class="card">
                 <h3>6-Month Projection</h3>
-                <div class="val" style="color:{regime_colors.get(f6m_quad, '#f8fafc')}">{f6m_quad}</div>
+                <div class="val" style="color:{f6m_color}">{f6m_quad}</div>
                 <p class="sub">X={f6m_x}, Y={f6m_y}</p>
             </div>
         </div>
@@ -129,9 +147,9 @@ def generate_static_site(india_json: str = 'docs/latest_forecast_india.json',
     india_html = _render_market_card(india_data, 'india') if india_data else '<p style="color:#94a3b8;">India forecast data not available.</p>'
     us_html = _render_market_card(us_data, 'us') if us_data else '<p style="color:#94a3b8;">US forecast data not available.</p>'
 
-    india_regime = india_data.get('current_regime', 'N/A') if india_data else 'N/A'
-    us_regime = us_data.get('current_regime', 'N/A') if us_data else 'N/A'
-    version = (india_data or us_data).get('model_version', '2.5.0')
+    india_regime = html.escape(str(india_data.get('current_regime', 'N/A'))) if india_data else 'N/A'
+    us_regime = html.escape(str(us_data.get('current_regime', 'N/A'))) if us_data else 'N/A'
+    version = html.escape(str((india_data or us_data).get('model_version', '2.5.0')))
 
     html_content = f"""<!DOCTYPE html>
 <html lang="en">
@@ -204,7 +222,7 @@ def generate_static_site(india_json: str = 'docs/latest_forecast_india.json',
             <p>Model Version {version} | Exported automatically |
             <a href="latest_forecast_india.json">India JSON</a> |
             <a href="latest_forecast_us.json">US JSON</a> |
-            <a href="track_record.csv">Live Track Record Ledger</a></p>
+            <a href="live_track_record.csv">Live Track Record Ledger</a></p>
         </footer>
     </div>
 

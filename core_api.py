@@ -11,7 +11,6 @@ Exposes a clean, notebook-friendly, non-GUI API:
     forecast = forecast_cycle(bundle)           # -> ForecastResult
 """
 from typing import Optional
-import pandas as pd
 
 try:
     from .config import CONFIG, MARKET_SERIES, MACRO_SERIES, VERSION
@@ -20,7 +19,6 @@ try:
     from .features.feature_engine import FeatureEngine
     from .analytics.forecasting_engine import ForecastingEngine
     from .analytics.historical_analogues import generate_analogues
-    from .analytics.macro_intelligence_engine import MacroIntelligenceEngine
     from .research.report_data import extract_report_data
     from .models import DataBundle, ForecastResult, HorizonForecast
 except ImportError:
@@ -30,7 +28,6 @@ except ImportError:
     from features.feature_engine import FeatureEngine
     from analytics.forecasting_engine import ForecastingEngine
     from analytics.historical_analogues import generate_analogues
-    from analytics.macro_intelligence_engine import MacroIntelligenceEngine
     from research.report_data import extract_report_data
     from models import DataBundle, ForecastResult, HorizonForecast
 
@@ -64,27 +61,54 @@ def load_macro_data(config: dict | None = None,
     return engine.load_all_bundle()
 
 
-def compute_features(bundle: DataBundle, config: dict | None = None) -> DataBundle:
+def _resolve_market_series(bundle: DataBundle, cfg: dict) -> dict:
+    if bundle.market_series is not None:
+        return bundle.market_series
+    market_name = cfg.get('_market')
+    if market_name:
+        return get_market_config(market_name)['market_series']
+    return MARKET_SERIES
+
+
+def _resolve_macro_series(bundle: DataBundle, cfg: dict, macro_series: dict | None = None) -> dict | None:
+    if macro_series is not None:
+        return macro_series
+    if bundle.macro_series is not None:
+        return bundle.macro_series
+    market_name = cfg.get('_market')
+    if market_name:
+        return get_market_config(market_name)['macro_series']
+    return None
+
+
+def compute_features(bundle: DataBundle,
+                     config: dict | None = None,
+                     macro_series: dict | None = None) -> DataBundle:
     """Compute X (Health), Y (Momentum), Velocity, Quadrants, and spline data."""
     cfg = config or bundle.config or CONFIG
-    df_feat, _ = FeatureEngine.compute_all(bundle.df, cfg)
+    mac = _resolve_macro_series(bundle, cfg, macro_series)
+    df_feat, _ = FeatureEngine.compute_all(bundle.df.copy(), cfg, macro_series=mac)
     return DataBundle(
         df=df_feat,
         data_health=bundle.data_health,
         as_of=bundle.as_of,
-        config=cfg
+        config=cfg,
+        market_series=bundle.market_series,
+        macro_series=mac,
     )
 
 
 def forecast_cycle(bundle: DataBundle,
                    idx: Optional[int] = None,
-                   config: dict | None = None) -> ForecastResult:
+                   config: dict | None = None,
+                   macro_series: dict | None = None) -> ForecastResult:
     """Compute cycle projections forward and return a structured ForecastResult."""
     cfg = config or bundle.config or CONFIG
+    mac = _resolve_macro_series(bundle, cfg, macro_series)
     df = bundle.df
 
-    if 'X' not in df.columns or 'Y' not in df.columns:
-        bundle = compute_features(bundle, cfg)
+    if 'X' not in df.columns or 'Y' not in df.columns or 'Quadrant' not in df.columns:
+        bundle = compute_features(bundle, cfg, macro_series=mac)
         df = bundle.df
 
     if idx is None:
@@ -93,10 +117,10 @@ def forecast_cycle(bundle: DataBundle,
         idx = int(idx)
 
     plot_elements = {'market_state': {'selected': []}}
-    market_name = cfg.get('_market')
-    market_config = (get_market_config(market_name)['market_series']
-                     if market_name else MARKET_SERIES)
-    report_data = extract_report_data(df, cfg, plot_elements, idx, market_config)
+    market_config = _resolve_market_series(bundle, cfg)
+    report_data = extract_report_data(
+        df, cfg, plot_elements, idx, market_config, macro_series_config=mac
+    )
     analogues = generate_analogues(df, idx, report_data, market_config)
     macro_contrib = report_data.get('macro_contrib')
 
@@ -119,6 +143,30 @@ def forecast_cycle(bundle: DataBundle,
 
     headline_conviction = forecasts_dict.get('6m', list(forecasts_dict.values())[0]).conviction if forecasts_dict else 50.0
 
+    sources = [str(m.get('source', '')) for m in (bundle.data_health or {}).values() if isinstance(m, dict)]
+    statuses = [str(m.get('cache_status', '')) for m in (bundle.data_health or {}).values() if isinstance(m, dict)]
+    has_fallback = any('fallback' in s.lower() or 'unavailable' in s.lower() for s in sources) or any(
+        'fallback' in st.lower() or st in ('Failed', 'Missing') for st in statuses
+    )
+    has_offline = any('offline' in s.lower() for s in sources)
+    has_live = any(
+        s in ('live', 'cache', 'FRED API', 'DPIIT (eaindustry.nic.in)')
+        or 'live' in s.lower()
+        or 'cached' in s.lower()
+        or 'proxy' in s.lower()
+        for s in sources
+    )
+    if has_offline and not has_live:
+        data_mode = 'offline_bundled'
+    elif has_fallback and has_live:
+        data_mode = 'live_with_fallback'
+    elif has_fallback:
+        data_mode = 'bundled_fallback'
+    elif has_live:
+        data_mode = 'live'
+    else:
+        data_mode = 'unknown'
+
     return ForecastResult(
         as_of=as_of,
         current_regime=current_regime,
@@ -129,5 +177,6 @@ def forecast_cycle(bundle: DataBundle,
         data_health=bundle.data_health,
         projected_path=raw_forecast.get('projected_path', []),
         confidence_band=raw_forecast.get('confidence_band', {}),
-        residual_std=raw_forecast.get('residual_std', {})
+        residual_std=raw_forecast.get('residual_std', {}),
+        data_mode=data_mode,
     )

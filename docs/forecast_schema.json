@@ -48,6 +48,11 @@
       "type": "object",
       "description": "Per-series provenance, source, and freshness metadata"
     },
+    "data_mode": {
+      "type": "string",
+      "enum": ["live", "live_with_fallback", "offline_fallback", "offline_bundled", "bundled_fallback", "unknown"],
+      "description": "Provenance summary indicating whether data was fetched live or served from fallback/offline sources"
+    },
     "projected_path": {
       "type": "array",
       "items": {

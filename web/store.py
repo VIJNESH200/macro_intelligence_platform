@@ -31,13 +31,13 @@ logger = logging.getLogger(__name__)
 import pandas as pd
 
 try:
-    from ..config import (CONFIG, MARKET_SERIES, MACRO_SERIES, VERSION,
+    from ..config import (CONFIG, MARKET_SERIES, MACRO_SERIES,
                           get_current_market, reload_for_market)
     from ..config.markets import MARKET_PROFILES
     from ..data.data_engine import DataEngine
     from ..features.feature_engine import FeatureEngine
 except ImportError:
-    from config import (CONFIG, MARKET_SERIES, MACRO_SERIES, VERSION,
+    from config import (CONFIG, MARKET_SERIES, MACRO_SERIES,
                         get_current_market, reload_for_market)
     from config.markets import MARKET_PROFILES
     from data.data_engine import DataEngine
@@ -103,7 +103,7 @@ def normalize_market(market: str | None) -> str:
 class MarketStore:
     """Loads, caches, and hands out per-market computed state under a lock."""
 
-    def __init__(self, offline: bool = False):
+    def __init__(self, offline: bool | None = None):
         self._offline = offline
         self._lock = threading.RLock()
         self._snapshots: dict[str, MarketSnapshot] = {}

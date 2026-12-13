@@ -63,7 +63,7 @@ class CacheManager:
         try:
             data.to_csv(temp_path)
             temp_path.replace(path)
-        except Exception as e:
+        except Exception:
             if temp_path.exists():
                 try:
                     temp_path.unlink()

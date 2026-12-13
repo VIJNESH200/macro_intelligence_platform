@@ -1,7 +1,6 @@
 from __future__ import annotations
 import pandas as pd
 import sdmx
-from datetime import datetime
 from .base import BaseProvider, ProviderResult, create_provider_result
 import warnings
 

@@ -12,7 +12,6 @@ import datetime
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 from matplotlib.widgets import Slider, Button, CheckButtons, RadioButtons
 from matplotlib.collections import LineCollection
 
@@ -44,14 +43,10 @@ class App:
     # UI Construction
     # ------------------------------------------------------------------
     def _build_ui(self):
-        import matplotlib
-        print(f"[DEBUG APP INIT] start of _build_ui backend: {matplotlib.get_backend()}")
         df, config = self.df, self.config
 
         # Figure + main axes
         self.fig = create_figure(config)
-        print(f"[DEBUG APP INIT] after create_figure canvas manager: {type(self.fig.canvas.manager)}")
-        print(f"[DEBUG APP INIT] after create_figure canvas: {type(self.fig.canvas)}")
         self.ax = create_main_axes(self.fig, df, config)
 
         # Sparkline
@@ -573,13 +568,11 @@ class App:
             from ..analytics import transition_matrix as tm_mod
             from ..analytics import forecasting_engine as fe_mod
             from ..analytics import scenario_engine as se_mod
-            from ..research import report_data as rd
         except ImportError:
             from analytics import historical_analogues
             from analytics import transition_matrix as tm_mod
             from analytics import forecasting_engine as fe_mod
             from analytics import scenario_engine as se_mod
-            from research import report_data as rd
 
         # Minimal extraction for analogues
         temp_data = {'quadrant': curr_row['Quadrant']}
@@ -589,7 +582,10 @@ class App:
         
         if 'fc_base' in pe:
             trans_matrix = tm_mod.compute_transition_matrix(df_slice)
-            scenarios = se_mod.ScenarioEngine.generate_scenarios(forecast_result, trans_matrix, analogues, curr_row['Quadrant'], config)
+            scenarios = se_mod.ScenarioEngine.generate_scenarios(
+                forecast_result, trans_matrix, analogues, curr_row['Quadrant'], config,
+                macro_contrib=macro_contrib
+            )
             
             base_sc = next((s for s in scenarios if s['name'] == 'Base'), None)
             bull_sc = next((s for s in scenarios if s['name'] == 'Bull'), None)
@@ -1193,7 +1189,8 @@ The path transitions through four phases:
                             df, current_idx, config, analogues, data.get('macro_contrib')
                         )
                         scenarios = se_mod.ScenarioEngine.generate_scenarios(
-                            forecast_result, trans_matrix, analogues, data['quadrant'], config
+                            forecast_result, trans_matrix, analogues, data['quadrant'], config,
+                            macro_contrib=data.get('macro_contrib')
                         )
                         
                         data['transition_matrix'] = trans_matrix
@@ -1351,8 +1348,4 @@ The path transitions through four phases:
     # ------------------------------------------------------------------
     def run(self):
         """Start the matplotlib event loop."""
-        import matplotlib
-        print(f"[DEBUG APP] immediately before plt.show() backend: {matplotlib.get_backend()}")
-        print(f"[DEBUG APP] figure canvas manager: {type(self.fig.canvas.manager)}")
-        print(f"[DEBUG APP] figure canvas: {type(self.fig.canvas)}")
         plt.show()

@@ -117,12 +117,15 @@ class FeatureEngine:
         return res.copy()
 
     @classmethod
-    def compute_macro_features(cls, df: pd.DataFrame, window: int) -> pd.DataFrame:
+    def compute_macro_features(cls, df: pd.DataFrame, window: int,
+                               macro_series: dict | None = None) -> pd.DataFrame:
         """Compute standardized rolling Z-scores for all Macro Drivers using a generic pipeline."""
-        try:
-            from ..config import MACRO_SERIES
-        except ImportError:
-            from config import MACRO_SERIES
+        if macro_series is None:
+            try:
+                from ..config import MACRO_SERIES
+            except ImportError:
+                from config import MACRO_SERIES
+            macro_series = MACRO_SERIES
 
         # Pre-compute derived indicators if necessary
         if 'Yield 10Y' in df.columns and 'Yield Short' in df.columns:
@@ -133,7 +136,7 @@ class FeatureEngine:
         if 'CPI' in df.columns:
             cpi_yoy = df['CPI'].pct_change(12, fill_method=None) * 100
 
-        for name, info in MACRO_SERIES.items():
+        for name, info in macro_series.items():
             if name not in df.columns or name in ['Yield 10Y', 'Yield Short']:
                 continue
 
@@ -151,7 +154,7 @@ class FeatureEngine:
                 elif 'CPI_Base' in df.columns:
                     eff_cpi_yoy = df['CPI_Base']
                 else:
-                    print(f"  [!] Notice: CPI not found in DataFrame for Real Policy Rate calculation; setting CPI YoY to NaN.")
+                    print("  [!] Notice: CPI not found in DataFrame for Real Policy Rate calculation; setting CPI YoY to NaN.")
                     eff_cpi_yoy = pd.Series(np.nan, index=df.index)
                 repo_rate = series.reindex(df.index).ffill()
                 base_feature = repo_rate - eff_cpi_yoy
@@ -175,7 +178,8 @@ class FeatureEngine:
         return df
 
     @classmethod
-    def compute_all(cls, df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    def compute_all(cls, df: pd.DataFrame, config: dict,
+                    macro_series: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Main entry point — replicates calculate_metrics() exactly.
 
         Adds X, Y, Velocity, PMI, Quadrant columns to df.
@@ -198,7 +202,7 @@ class FeatureEngine:
         # To avoid overwriting our new 'PMI' series, we rename the old reference
         df['CLI_Raw'] = cli
 
-        df = cls.compute_macro_features(df, window)
+        df = cls.compute_macro_features(df, window, macro_series=macro_series)
 
         df = df.dropna(subset=['X', 'Y']).copy()
         df['Quadrant'] = cls.assign_quadrants(df['X'], df['Y'], center)

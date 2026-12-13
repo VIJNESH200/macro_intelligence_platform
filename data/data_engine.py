@@ -87,6 +87,87 @@ class DataEngine:
         self.data_metadata = {}
         self.load_warnings = []  # Track partial market-data failures for the UI banner
 
+    def _resolve_market_key(self) -> str | None:
+        """Infer canonical market key ('INDIA', 'US', etc.) from config."""
+        market = self.config.get('_market')
+        if market:
+            return str(market).strip().upper()
+        ticker = self.config.get('ticker', '')
+        if ticker == 'INDLOLITOAASTSAM':
+            return 'INDIA'
+        if ticker == 'USALOLITOAASTSAM':
+            return 'US'
+        return None
+
+    def _resolve_fallback_path(self, kind: str) -> str | None:
+        """Return market-specific bundled fallback CSV path for 'macro' or 'market'."""
+        import os
+        market_key = self._resolve_market_key()
+        if market_key == 'INDIA':
+            filename = f'{kind}_series_fallback.csv'
+        elif market_key == 'US':
+            filename = f'us_{kind}_series_fallback.csv'
+        elif market_key:
+            filename = f'{market_key.lower()}_{kind}_series_fallback.csv'
+        else:
+            return None
+        return os.path.join(os.path.dirname(__file__), 'local_data', filename)
+
+    def _load_local_fallback_df(
+        self, kind: str, expected_cols: list[str]
+    ) -> tuple[pd.DataFrame | None, list[str]]:
+        """Load market-specific fallback CSV filtered strictly to expected columns."""
+        import os
+        path = self._resolve_fallback_path(kind)
+        if not path or not os.path.exists(path):
+            return None, list(expected_cols)
+        try:
+            local_df = pd.read_csv(path, index_col=0, parse_dates=True)
+        except Exception:
+            return None, list(expected_cols)
+
+        present = [c for c in expected_cols if c in local_df.columns]
+        missing = [c for c in expected_cols if c not in local_df.columns]
+        if not present:
+            return None, list(expected_cols)
+        return local_df[present], missing
+
+    def _populate_macro_metadata(
+        self,
+        col: str,
+        series: pd.Series,
+        df: pd.DataFrame,
+        source_label: str,
+        cache_status: str,
+        last_updated: str = 'N/A',
+        schema_ok: bool = True,
+    ) -> None:
+        """Record standardized metadata for a macro driver series."""
+        info = self.macro_series.get(col)
+        valid_raw = series.dropna()
+        if info and info.transformation == 'yoy':
+            display_series = valid_raw.pct_change(12) * 100
+        elif info and info.transformation == 'real_rate' and 'CPI' in df.columns:
+            cpi_yoy = df['CPI'].dropna().pct_change(12) * 100
+            combined_index = valid_raw.index.union(cpi_yoy.index)
+            display_series = (
+                valid_raw.reindex(combined_index).ffill()
+                - cpi_yoy.reindex(combined_index).ffill()
+            ).dropna()
+        else:
+            display_series = valid_raw
+
+        rel_date = valid_raw.index[-1] if not valid_raw.empty else None
+        valid_disp = display_series.dropna()
+        self.data_metadata[col] = {
+            'value': round(float(valid_disp.iloc[-1]), 2) if not valid_disp.empty else 'N/A',
+            'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+            'source': source_label,
+            'last_updated': last_updated,
+            'cache_status': cache_status,
+            'schema_ok': schema_ok,
+        }
+
     def load_indicator(self) -> pd.DataFrame:
         """Load the primary macro indicator series."""
         ticker = self.config['ticker']
@@ -98,18 +179,34 @@ class DataEngine:
         import os
         local_path = os.path.join(os.path.dirname(__file__), 'local_data', f"{ticker}.csv")
 
-        if self.offline and os.path.exists(local_path):
-            print("  (using offline bundled indicator data)")
-            local_df = pd.read_csv(local_path, index_col=0, parse_dates=True)
-            rel_date = local_df.dropna().index[-1] if not local_df.dropna().empty else None
-            self.data_metadata[self.config['name']] = {
-                'value': round(local_df.iloc[-1, 0], 2) if not local_df.empty else 'N/A',
-                'release_date': rel_date.strftime('%b %Y') if rel_date else 'N/A',
-                'source': f"{self.config['source']} (Offline Bundled)",
-                'last_updated': 'N/A',
-                'cache_status': 'Offline [OK]'
-            }
-            return local_df
+        if self.offline:
+            if os.path.exists(local_path):
+                print("  (using offline bundled indicator data)")
+                local_df = pd.read_csv(local_path, index_col=0, parse_dates=True)
+                valid_local = local_df.dropna()
+                rel_date = valid_local.index[-1] if not valid_local.empty else None
+                self.data_metadata[self.config['name']] = {
+                    'value': round(float(valid_local.iloc[-1, 0]), 2) if not valid_local.empty else 'N/A',
+                    'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+                    'source': f"{self.config['source']} (Offline Bundled)",
+                    'last_updated': 'N/A',
+                    'cache_status': 'Offline [OK]'
+                }
+                return local_df
+            if self.cache.has_any(cache_key):
+                cached = self.cache.get(cache_key)
+                if cached is not None:
+                    valid_cached = cached.dropna()
+                    rel_date = valid_cached.index[-1] if not valid_cached.empty else None
+                    self.data_metadata[self.config['name']] = {
+                        'value': round(float(valid_cached.iloc[-1, 0]), 2) if not valid_cached.empty else 'N/A',
+                        'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+                        'source': f"{self.config['source']} (Offline Cache)",
+                        'last_updated': 'N/A',
+                        'cache_status': 'Offline [OK]'
+                    }
+                    return cached
+            raise ValueError(f"Offline bundled data unavailable for ticker {ticker}.")
 
         if self.cache.is_fresh(cache_key):
             cached = self.cache.get(cache_key)
@@ -136,14 +233,32 @@ class DataEngine:
                 print("  [!] Network failed, using stale cache")
                 cached = self.cache.get(cache_key)
                 if cached is not None:
+                    rel_date = cached.dropna().index[-1] if not cached.dropna().empty else None
+                    self.load_warnings.append(f"{self.config['name']} ({ticker}) live fetch failed; using stale cache")
+                    self.data_metadata[self.config['name']] = {
+                        'value': round(cached.iloc[-1, 0], 2) if not cached.empty else 'N/A',
+                        'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+                        'source': f"{self.config['source']} (Stale Cache Fallback)",
+                        'last_updated': 'N/A',
+                        'cache_status': 'Stale Cache Fallback',
+                        'schema_ok': True,
+                    }
                     return cached
             # Fall back to bundled local fallback CSV
-            import os
-            local_path = os.path.join(os.path.dirname(__file__), 'local_data', f"{ticker}.csv")
             if os.path.exists(local_path):
                 print("  [!] Network and cache failed, using bundled local fallback data")
                 try:
                     local_df = pd.read_csv(local_path, index_col=0, parse_dates=True)
+                    rel_date = local_df.dropna().index[-1] if not local_df.dropna().empty else None
+                    self.load_warnings.append(f"{self.config['name']} ({ticker}) live fetch failed; using bundled_fallback")
+                    self.data_metadata[self.config['name']] = {
+                        'value': round(local_df.iloc[-1, 0], 2) if not local_df.empty else 'N/A',
+                        'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+                        'source': f"{self.config['source']} (Bundled Fallback)",
+                        'last_updated': 'N/A',
+                        'cache_status': 'Bundled Fallback',
+                        'schema_ok': not local_df.empty,
+                    }
                     return local_df
                 except Exception:
                     pass
@@ -173,44 +288,43 @@ class DataEngine:
         # Keyed by the actual series set so switching markets can't serve
         # another market's cached columns (their series names largely differ).
         cache_key = "macro_series_" + "_".join(sorted(self.macro_series.keys()))
+        expected_cols = list(self.macro_series.keys())
 
-        import os
-        local_macro_path = os.path.join(os.path.dirname(__file__), 'local_data', 'macro_series_fallback.csv')
-
-        if self.offline and os.path.exists(local_macro_path):
+        if self.offline:
             print("  (using offline bundled macro data)")
-            local_df = pd.read_csv(local_macro_path, index_col=0, parse_dates=True)
-            return df.join(local_df, how='outer')
+            local_df, missing = self._load_local_fallback_df('macro', expected_cols)
+            if local_df is not None:
+                df = df.join(local_df, how='outer')
+                for col in local_df.columns:
+                    info = self.macro_series.get(col)
+                    src = f"{info.source} (Offline Bundled)" if info else "Offline Bundled"
+                    self._populate_macro_metadata(col, local_df[col], df, src, 'Offline [OK]')
+            for col in missing:
+                df[col] = np.nan
+                self.load_warnings.append(f"Offline bundled macro data missing for {col}")
+                self.data_metadata[col] = {
+                    'value': 'N/A',
+                    'release_date': 'N/A',
+                    'source': 'Unavailable (Offline)',
+                    'last_updated': 'N/A',
+                    'cache_status': 'Missing',
+                    'schema_ok': False,
+                }
+            return df
 
         if self.cache.is_fresh(cache_key):
             cached = self.cache.get(cache_key)
-            if cached is not None:
+            if cached is not None and all(c in cached.columns for c in expected_cols):
                 print("  (using cached macro data)")
                 # Outer join the cached macro data to ensure newer dates are kept
                 df = df.join(cached, how='outer')
 
                 for col in cached.columns:
-                    # Transform for metadata display if needed
                     info = self.macro_series.get(col)
-                    if info and info.transformation == 'yoy':
-                        display_series = cached[col].dropna().pct_change(12) * 100
-                    elif info and info.transformation == 'real_rate' and 'CPI' in df.columns:
-                        cpi_yoy = df['CPI'].dropna().pct_change(12) * 100
-                        repo_rate = cached[col].dropna()
-                        combined_index = repo_rate.index.union(cpi_yoy.index)
-                        display_series = (repo_rate.reindex(combined_index).ffill() - cpi_yoy.reindex(combined_index).ffill()).dropna()
-                    else:
-                        display_series = cached[col]
-
                     rel_date = cached[col].dropna().index[-1] if not cached[col].dropna().empty else None
                     status, indicator = self.classify_freshness(rel_date, 'monthly')
-                    self.data_metadata[col] = {
-                        'value': round(display_series.dropna().iloc[-1], 2) if not display_series.dropna().empty else 'N/A',
-                        'release_date': rel_date.strftime('%b %Y') if rel_date else 'N/A',
-                        'source': f"{info.source} (Cached)" if info else "Unknown (Cached)",
-                        'last_updated': 'N/A',
-                        'cache_status': f"{indicator} {status}"
-                    }
+                    src = f"{info.source} (Cached)" if info else "Unknown (Cached)"
+                    self._populate_macro_metadata(col, cached[col], df, src, f"{indicator} {status}")
                 return df
 
         for name, info in self.macro_series.items():
@@ -222,28 +336,12 @@ class DataEngine:
             series = res.series
             if not series.empty:
                 df = df.join(series.rename(name), how='outer')
-
-                # Transform for metadata display if needed
-                if info.transformation == 'yoy':
-                    display_series = series.dropna().pct_change(12) * 100
-                elif info.transformation == 'real_rate' and 'CPI' in df.columns:
-                    cpi_yoy = df['CPI'].dropna().pct_change(12) * 100
-                    repo_rate = series.dropna()
-                    combined_index = repo_rate.index.union(cpi_yoy.index)
-                    display_series = (repo_rate.reindex(combined_index).ffill() - cpi_yoy.reindex(combined_index).ffill()).dropna()
-                else:
-                    display_series = series
-
-                rel_date = display_series.index[-1] if not display_series.empty else None
+                rel_date = series.dropna().index[-1] if not series.dropna().empty else None
                 status, indicator = self.classify_freshness(rel_date, 'monthly')
-                self.data_metadata[name] = {
-                    'value': round(display_series.dropna().iloc[-1], 2) if not display_series.dropna().empty else 'N/A',
-                    'release_date': rel_date.strftime('%b %Y') if rel_date else 'N/A',
-                    'source': res.meta.source,
-                    'last_updated': res.meta.fetched_at,
-                    'cache_status': f"{indicator} {status}",
-                    'schema_ok': res.meta.schema_ok
-                }
+                self._populate_macro_metadata(
+                    name, series, df, res.meta.source, f"{indicator} {status}",
+                    last_updated=res.meta.fetched_at, schema_ok=res.meta.schema_ok,
+                )
             else:
                 df[name] = np.nan
                 self.data_metadata[name] = {
@@ -254,22 +352,25 @@ class DataEngine:
                     'cache_status': 'Failed'
                 }
 
-        # Cache the macro columns
-        macro_cols = list(self.macro_series.keys())
-        existing_cols = [c for c in macro_cols if c in df.columns and not df[c].isna().all()]
-        if not existing_cols:
-            import os
-            local_macro_path = os.path.join(os.path.dirname(__file__), 'local_data', 'macro_series_fallback.csv')
-            if os.path.exists(local_macro_path):
-                try:
-                    local_df = pd.read_csv(local_macro_path, index_col=0, parse_dates=True)
-                    df = df.join(local_df, how='outer')
-                    existing_cols = [c for c in macro_cols if c in df.columns]
-                except Exception:
-                    pass
-
-        if existing_cols:
-            self.cache.put(cache_key, df[existing_cols])
+        # Cache the macro columns only if all expected live series succeeded;
+        # otherwise backfill missing columns from local fallback without poisoning cache.
+        missing_cols = [c for c in expected_cols if c not in df.columns or df[c].isna().all()]
+        if missing_cols:
+            local_df, _ = self._load_local_fallback_df('macro', missing_cols)
+            recovered = []
+            if local_df is not None:
+                for col in local_df.columns:
+                    df[col] = local_df[col]
+                    info = self.macro_series.get(col)
+                    src = f"{info.source} (Bundled Fallback)" if info else "bundled_fallback"
+                    self._populate_macro_metadata(col, local_df[col], df, src, 'Bundled Fallback')
+                    recovered.append(col)
+            if recovered:
+                self.load_warnings.append(
+                    f"Macro driver live fetch failed for {recovered}; using bundled_fallback"
+                )
+        else:
+            self.cache.put(cache_key, df[expected_cols])
 
         return df
 
@@ -279,24 +380,58 @@ class DataEngine:
         # Keyed by the actual series set so switching markets can't serve
         # another market's cached columns (e.g. India's 'Sensex' vs US's 'Dow Jones').
         cache_key = "market_series_" + "_".join(sorted(self.market_series.keys()))
-        self.load_warnings = []
+        expected_cols = list(self.market_series.keys())
 
-        import os
-        local_market_path = os.path.join(os.path.dirname(__file__), 'local_data', 'market_series_fallback.csv')
-
-        if self.offline and os.path.exists(local_market_path):
+        if self.offline:
             print("  (using offline bundled market data)")
-            local_df = pd.read_csv(local_market_path, index_col=0, parse_dates=True)
-            for col in local_df.columns:
-                df[col] = local_df[col]
+            local_df, missing = self._load_local_fallback_df('market', expected_cols)
+            if local_df is not None:
+                for col in local_df.columns:
+                    df[col] = local_df[col]
+                    series = local_df[col].dropna()
+                    rel_date = series.index[-1] if not series.empty else None
+                    info = self.market_series.get(col, {})
+                    src_type = str(info.get('type', 'local')).upper()
+                    self.data_metadata[col] = {
+                        'value': round(float(series.iloc[-1]), 2) if not series.empty else 'N/A',
+                        'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+                        'source': f"{src_type} (Offline Bundled)",
+                        'last_updated': 'N/A',
+                        'cache_status': 'Offline [OK]',
+                        'schema_ok': not series.empty,
+                    }
+            for col in missing:
+                df[col] = np.nan
+                self.load_warnings.append(f"Offline bundled market data missing for {col}")
+                self.data_metadata[col] = {
+                    'value': 'N/A',
+                    'release_date': 'N/A',
+                    'source': 'Unavailable (Offline)',
+                    'last_updated': 'N/A',
+                    'cache_status': 'Missing',
+                    'schema_ok': False,
+                }
             return df
 
         if self.cache.is_fresh(cache_key):
             cached = self.cache.get(cache_key)
-            if cached is not None:
+            if cached is not None and all(c in cached.columns for c in expected_cols):
                 print("  (using cached market data)")
                 for col in cached.columns:
                     df[col] = cached[col]
+                    series = cached[col].dropna()
+                    rel_date = series.index[-1] if not series.empty else None
+                    info = self.market_series.get(col, {})
+                    freq = 'monthly' if info.get('type') == 'fred' else 'daily'
+                    status, indicator = self.classify_freshness(rel_date, freq)
+                    self.data_metadata[col] = {
+                        'value': round(float(series.iloc[-1]), 2) if not series.empty else 'N/A',
+                        'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+                        'source': f"{str(info.get('type', 'market')).upper()} (Cached)",
+                        'last_updated': 'N/A',
+                        'cache_status': f"{indicator} {status}",
+                        'schema_ok': not series.empty,
+                    }
                 return df
 
         # ---- FRED market series ----
@@ -377,23 +512,28 @@ class DataEngine:
                         'schema_ok': False
                     }
 
-        # Cache the market columns
-        market_cols = list(self.market_series.keys())
-        existing_cols = [c for c in market_cols if c in df.columns and not df[c].isna().all()]
-        if not existing_cols:
-            import os
-            local_market_path = os.path.join(os.path.dirname(__file__), 'local_data', 'market_series_fallback.csv')
-            if os.path.exists(local_market_path):
-                try:
-                    local_df = pd.read_csv(local_market_path, index_col=0, parse_dates=True)
-                    for col in local_df.columns:
-                        df[col] = local_df[col]
-                    existing_cols = [c for c in market_cols if c in df.columns]
-                except Exception:
-                    pass
-
-        if existing_cols:
-            self.cache.put(cache_key, df[existing_cols])
+        # Cache the market columns only if all expected live series succeeded;
+        # otherwise backfill missing columns from local fallback without poisoning cache.
+        missing_cols = [c for c in expected_cols if c not in df.columns or df[c].isna().all()]
+        if missing_cols:
+            local_df, _ = self._load_local_fallback_df('market', missing_cols)
+            if local_df is not None:
+                for col in local_df.columns:
+                    df[col] = local_df[col]
+                    series = local_df[col].dropna()
+                    rel_date = series.index[-1] if not series.empty else None
+                    info = self.market_series.get(col, {})
+                    src_type = str(info.get('type', 'local')).upper()
+                    self.data_metadata[col] = {
+                        'value': round(float(series.iloc[-1]), 2) if not series.empty else 'N/A',
+                        'release_date': rel_date.strftime('%b %Y') if rel_date is not None else 'N/A',
+                        'source': f"{src_type} (Bundled Fallback)",
+                        'last_updated': 'N/A',
+                        'cache_status': 'Bundled Fallback',
+                        'schema_ok': not series.empty,
+                    }
+        else:
+            self.cache.put(cache_key, df[expected_cols])
 
         return df
 
@@ -406,6 +546,7 @@ class DataEngine:
 
         This is the main entry point, producing the exact combined dataset.
         """
+        self.load_warnings = []
         df = self.load_indicator()
         df = self.load_macro_series(df)
         df = self.load_market_series(df)
@@ -425,5 +566,7 @@ class DataEngine:
             df=df,
             data_health=self.data_metadata,
             as_of=as_of_str,
-            config=self.config
+            config=self.config,
+            market_series=dict(self.market_series),
+            macro_series=dict(self.macro_series),
         )

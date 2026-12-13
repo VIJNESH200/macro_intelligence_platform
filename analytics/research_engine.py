@@ -10,8 +10,8 @@ class ResearchEngine:
     """
 
     @staticmethod
-    def generate_insights(df: pd.DataFrame, idx: int) -> list[dict]:
-        evals = MacroIntelligenceEngine.evaluate_indicators(df, idx)
+    def generate_insights(df: pd.DataFrame, idx: int, macro_series: dict | None = None) -> list[dict]:
+        evals = MacroIntelligenceEngine.evaluate_indicators(df, idx, macro_series=macro_series)
         insights = []
         
         # 1. Core Industries (ICI)

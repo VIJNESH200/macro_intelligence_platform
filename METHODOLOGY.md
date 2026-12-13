@@ -1,6 +1,6 @@
 # Methodology & Technical Architecture
 
-The **Macro Intelligence Platform** traces business cycle regimes and projects 3-to-9 month forward trajectories using a 2D state-space representation and an out-of-sample validated two-signal consensus engine.
+The **Macro Intelligence Platform** traces business cycle regimes and projects 3-to-9 month forward trajectories using a 2D state-space representation and an out-of-sample validated three-signal consensus engine.
 
 ---
 
@@ -27,36 +27,37 @@ Economic leading indicators (such as the OECD Composite Leading Indicator) are m
 
 ---
 
-## 2. Two-Signal Consensus Engine
+## 2. Three-Signal Consensus Engine
 
-Forward projections combine two independent forecasting signals:
+Forward projections combine three independent forecasting signals:
 
-$$\mathbf{P}_h = w_{\text{mom}} \cdot \mathbf{S}_{\text{momentum}}(h) + w_{\text{ana}} \cdot \mathbf{S}_{\text{analogue}}(h)$$
+$$\mathbf{P}_h = w_{\text{mom}} \cdot \mathbf{S}_{\text{momentum}}(h) + w_{\text{ana}} \cdot \mathbf{S}_{\text{analogue}}(h) + w_{\text{macro}} \cdot \mathbf{S}_{\text{macro}}(h)$$
 
 Where:
-- **Signal 1: CLI Momentum Extrapolation ($w_{\text{mom}} = 0.55$)**: Extrapolates current momentum velocity with exponential mean-reversion decay ($\gamma = 0.85$ per month) back toward trend.
-- **Signal 2: Historical Analogue Consensus ($w_{\text{ana}} = 0.45$)**: Finds the $K=5$ most similar historical 2D trajectory segments (weighted by Euclidean distance on $X/Y$ and macro Z-scores) and computes the average path taken historically from those starting points.
+- **Signal 1: CLI Momentum Extrapolation ($w_{\text{mom}} = 0.40$)**: Extrapolates recent velocity with exponential mean-reversion decay ($\gamma = 0.85$ per month) back toward trend.
+- **Signal 2: Historical Analogue Consensus ($w_{\text{ana}} = 0.35$)**: Finds the $K=3$ most similar historical 2D trajectory segments (weighted by Euclidean distance on $X/Y$ and macro Z-scores) and computes the similarity-weighted average path taken historically.
+- **Signal 3: Macro Driver Forward Signal ($w_{\text{macro}} = 0.25$)**: Walk-forward centered L2 Ridge regression ($\alpha = 10.0$) trained strictly on prior history using $X$, $Y$, and auxiliary macro Z-scores (Core Industries, CPI, Yield Spread, Real Policy Rate).
 
-*Out-of-sample backtesting (2005–2026) confirmed macro driver regression standalone achieved only 45.2% accuracy (+1.2pp over persistence), while the two-signal consensus achieved **71.6% overall** and **69.4% held-out** out-of-sample quadrant accuracy.*
+Weights are dynamically re-normalized across active non-fallback signals when any signal falls back to persistence.
+
+*Out-of-sample rolling backtesting (2007–2026, 229 months) confirmed the three-signal consensus achieves **71.2% full-sample** (**68.2% held-out** 2019–2026) 6M quadrant accuracy on India and **55.0% full-sample** (**54.1% held-out**) on real US macro data.*
 
 ---
 
 ## 3. Forecast Conviction & Calibration
 
-Headline conviction score measures signal agreement and historical similarity:
+Headline conviction score (bounded to $[15\%, 95\%]$) combines active-signal quadrant agreement, historical analogue similarity adjustment, and horizon decay ($\alpha = 0.15$ per month, corresponding to $3.0$ percentage points per month after month 1):
 
-$$\text{Conviction}_h = \text{Agreement}_h \times (0.5 \cdot S_{\text{dist}} + 0.5 \cdot S_{\text{macro}}) \times e^{-\alpha h}$$
-
-Where $\alpha = 0.15$ per month decay.
-
-- Binned conviction score calibration is statistically validated ($N \ge 10$ per bin) with 95% Wilson score confidence intervals.
-- High-conviction signals ($\ge 58\%$) achieve **80.3% realized quadrant accuracy** ($N=127$, 95% Wilson CI: $[72.6\%, 86.2\%]$).
+- **3-signal agreement**: $72\%$ (unanimous), $54\%$ (2/3 majority), or $32\%$ (split) base conviction
+- **Analogue similarity adjustment**: $+0.25 \times (\bar{S}_{\text{analogue}} - 70)$
+- **Horizon decay**: $-20\alpha \cdot (h - 1)$
+- **Top-quartile conviction accuracy**: India top-quartile conviction signals achieve **98.2% realized quadrant accuracy** ($N=55$).
 
 ---
 
 ## 4. Empirical Statistical Significance
 
-Model performance is verified against the persistence baseline ($X_t, Y_t \to X_{t+6}, Y_{t+6}$):
+Model performance on the primary 6M India benchmark is verified against the persistence baseline ($X_t, Y_t \to X_{t+6}, Y_{t+6}$):
 
-- **McNemar's Test for Classification Accuracy**: $\chi^2 = 32.76$, $p = 1.04 \times 10^{-8}$ ($p < 0.01$, highly statistically significant).
-- **Diebold-Mariano Test for Continuous Error**: $DM = 3.73$, $p = 1.89 \times 10^{-4}$ ($p < 0.01$, highly statistically significant).
+- **McNemar's Test for Classification Accuracy**: $\chi^2 = 29.26$, $p = 6.33 \times 10^{-8}$ ($p < 0.01$, highly statistically significant).
+- **Diebold-Mariano Test for Continuous Error**: $DM = 5.07$, $p = 3.94 \times 10^{-7}$ ($p < 0.01$, highly statistically significant).

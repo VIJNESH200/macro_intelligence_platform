@@ -9,7 +9,6 @@ Saves the public track record ledger to docs/track_record.csv.
 import os
 import sys
 import pandas as pd
-import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 

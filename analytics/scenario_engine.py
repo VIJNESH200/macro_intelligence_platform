@@ -13,7 +13,8 @@ class ScenarioEngine:
 
     @staticmethod
     def generate_scenarios(forecast_result: dict, transition_result: dict,
-                           analogues: dict, current_quadrant: str, config: dict) -> list:
+                           analogues: dict, current_quadrant: str, config: dict,
+                           macro_contrib: dict | None = None) -> list:
         """
         Generate three scenarios.
         
@@ -23,6 +24,7 @@ class ScenarioEngine:
             analogues: Output of historical_analogues.generate_analogues()
             current_quadrant: The current business cycle quadrant (e.g. 'Expansion')
             config: Main app CONFIG
+            macro_contrib: Optional MacroIntelligenceEngine.assign_contribution() dict
             
         Returns:
             list of dicts, one for each scenario (Bull, Base, Bear)
@@ -54,15 +56,19 @@ class ScenarioEngine:
                 skew += (pos_prob - neg_prob) / (pos_prob + neg_prob) * 0.3
                 
         # Skew from Macro Score
-        macro_score = 0.0
-        if forecast_result:
+        raw_macro_score = None
+        if isinstance(macro_contrib, dict):
+            raw_macro_score = macro_contrib.get('macro_score')
+        if raw_macro_score is None and isinstance(forecast_result, dict):
             if 'macro_score' in forecast_result:
-                macro_score = forecast_result['macro_score']
-            elif 'macro_contrib' in forecast_result:
-                macro_score = forecast_result['macro_contrib'].get('macro_score', 0.0)
-            elif isinstance(forecast_result, dict):
-                # Fallback check on data input
-                pass
+                raw_macro_score = forecast_result.get('macro_score')
+            elif isinstance(forecast_result.get('macro_contrib'), dict):
+                raw_macro_score = forecast_result['macro_contrib'].get('macro_score')
+
+        if raw_macro_score is None or np.isnan(raw_macro_score):
+            macro_score = 0.0
+        else:
+            macro_score = float(raw_macro_score)
                 
         # Limit macro_score to range [-3.0, 3.0] for skew calculation
         norm_score = max(-3.0, min(3.0, macro_score))
@@ -115,7 +121,6 @@ class ScenarioEngine:
             ))
 
         # 4. Generate structured output
-        horizons = FORECAST_CONFIG['horizons']
         h_idx_3m = min(3, len(base_path) - 1)
         h_idx_6m = min(6, len(base_path) - 1)
         h_idx_9m = min(9, len(base_path) - 1)

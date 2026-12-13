@@ -67,7 +67,7 @@ Publication-quality macroeconomic strategy reports modelled on institutional-gra
 | **1** | **Cover & Executive Summary** | Report header with small-caps branding, metadata table, executive snapshot callout box (Current Regime, Macro Score, Confidence, Primary Risk, Investment View, Next Likely Phase), key takeaways card |
 | **2** | **Positioning & Dashboard** | Business cycle quadrant chart (300 DPI), 4 KPI metric cards (Macro Score, Market Score, Historical Similarity, Transition Risk), key metrics delta comparison |
 | **3** | **Macro Drivers & Dynamics** | Quantitative macro driver table with signal-coloured levels, key regime developments (auto-generated from computed metrics when sparse), research insight cards, cycle timeline & transition outlook |
-| **4** | **Historical Validation** | Top-5 historical analogue table with similarity scores and 6M forward returns, cross-market context with multi-horizon return heatmap |
+| **4** | **Historical Validation** | Top-3 historical analogue table with similarity scores and 6M forward returns, cross-market context with multi-horizon return heatmap |
 | **5** | **Forward Projections** | 3M/6M/9M forecast table, signal contribution weights, scenario analysis (Bull/Base/Bear paths with expected returns), regime transition matrix heatmap |
 | **6** | **Interpretation & Risks** | Integrated market interpretation narrative, core macro risk factors |
 | **7** | **Methodology & Provenance** | Analytical methodology, data provenance table, generation metadata, QR code linking to live dashboard, disclaimer |
@@ -138,9 +138,10 @@ Evaluated across a rolling **229-month out-of-sample historical window** (Jan 20
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Persistence Baseline** | 38.4% | 41.2% | 0.932 | 1.071 | 1.561 |
 | **CLI Momentum Only** | 51.5% | 50.6% | 0.689 | 1.183 | 1.495 |
-| **Historical Analogues Only** | 55.9% | 50.6% | 0.955 | 0.980 | 1.480 |
-| **Macro Drivers Only** | 55.9% | 43.5% | 0.849 | 0.873 | 1.302 |
-| **Blended Consensus (40% Mom / 35% Ana / 25% Macro)** | **56.3%** 🏆 | **51.8%** 🏆 | **0.658** 🏆 | **0.873** 🏆 | **1.182** 🏆 |
+| **Historical Analogues Only** | 49.8% | 45.9% | 0.973 | 1.101 | 1.576 |
+| **Macro Drivers Only** | 53.7% | 50.6% | 0.890 | **0.858** 🏆 | 1.327 |
+| **Transition Matrix Only** | 38.0% | 41.2% | N/A | N/A | N/A |
+| **Blended Consensus (40% Mom / 35% Ana / 25% Macro)** | **55.0%** 🏆 | **54.1%** 🏆 | **0.685** 🏆 | 0.879 | **1.203** 🏆 |
 
 ### 📈 Statistical Significance & Conviction Calibration
 - **McNemar's Test (Classification Accuracy)**: $\chi^2 = 29.26, \quad p = 6.33 \times 10^{-8} \quad (p < 0.01)$ — Outperformance over Persistence is highly statistically significant.

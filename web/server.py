@@ -11,15 +11,19 @@ All market-specific work happens inside a `MarketStore.session`, which pins the
 compute layer's module globals to the requested market for the duration of the
 call. See `web/store.py` for why that matters.
 """
+from collections import defaultdict, deque
 import datetime
+import hmac
 import os
 import tempfile
+import threading
+import time
 from typing import Any
 
 import matplotlib
 matplotlib.use('Agg', force=True)
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
@@ -48,8 +52,14 @@ app = FastAPI(
     description='Economic regime tracing, forecasting, and market context.',
 )
 
-raw_origins = os.getenv('ALLOWED_ORIGINS', '*')
-if raw_origins == '*':
+DEFAULT_ALLOWED_ORIGINS = (
+    'https://macro-intelligence-platform-three.vercel.app,'
+    'http://localhost:5173,'
+    'http://127.0.0.1:5173,'
+    'http://127.0.0.1:8000'
+)
+raw_origins = os.getenv('ALLOWED_ORIGINS', DEFAULT_ALLOWED_ORIGINS)
+if raw_origins.strip() == '*':
     allowed_origins = ['*']
 else:
     allowed_origins = [o.strip() for o in raw_origins.split(',') if o.strip()]
@@ -58,9 +68,74 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=False,
-    allow_methods=['*'],
-    allow_headers=['*'],
+    allow_methods=['GET', 'POST', 'OPTIONS'],
+    allow_headers=['Content-Type', 'Authorization', 'X-Admin-Token'],
 )
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe in-memory sliding-window rate limiter."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+    def check(self, bucket: str, key: str, limit: int, window_seconds: int) -> None:
+        if limit <= 0 or window_seconds <= 0:
+            return
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        entry_key = (bucket, key)
+        with self._lock:
+            q = self._hits[entry_key]
+            while q and q[0] <= cutoff:
+                q.popleft()
+            if len(q) >= limit:
+                retry_after = max(1, int(window_seconds - (now - q[0])) + 1)
+                raise HTTPException(
+                    status_code=429,
+                    detail=f'Rate limit exceeded for {bucket}. Retry in {retry_after}s.',
+                    headers={'Retry-After': str(retry_after)},
+                )
+            q.append(now)
+            # Prune stale keys periodically to keep in-memory map bounded
+            if len(self._hits) > 1024:
+                stale_keys = [
+                    k for k, dq in self._hits.items()
+                    if not dq or dq[-1] <= cutoff
+                ]
+                for k in stale_keys:
+                    del self._hits[k]
+
+
+RATE_LIMITER = SlidingWindowRateLimiter()
+
+
+def _client_key(request: Request) -> str:
+    """Resolve client identifier without trusting client-spoofable headers."""
+    if os.getenv('TRUST_CF_HEADER', '').strip() == '1':
+        cf_ip = request.headers.get('cf-connecting-ip')
+        if cf_ip:
+            return cf_ip.strip()
+    xff = request.headers.get('x-forwarded-for')
+    if xff:
+        # Reverse proxies (e.g. Render) append the real TCP peer IP last.
+        last_hop = xff.split(',')[-1].strip()
+        if last_hop:
+            return last_hop
+    if request.client and request.client.host:
+        return request.client.host
+    return 'unknown'
+
+
+def _enforce_rate_limit(request: Request, bucket: str, default_limit: int, env_var: str) -> None:
+    window = int(os.getenv('RATE_LIMIT_WINDOW_SECONDS', '60'))
+    limit = int(os.getenv(env_var, str(default_limit)))
+    RATE_LIMITER.check(bucket, _client_key(request), limit, window)
 
 
 def ok(payload: Any) -> JSONResponse:
@@ -183,8 +258,13 @@ def _get_render_cycle_png():
 
 
 @app.get('/api/report')
-def report(market: str | None = Query(None), idx: int | None = Query(None)) -> FileResponse:
+def report(
+    request: Request,
+    market: str | None = Query(None),
+    idx: int | None = Query(None),
+) -> FileResponse:
     """Generate and return a PDF report for `idx` (or latest)."""
+    _enforce_rate_limit(request, 'report', default_limit=10, env_var='REPORT_RATE_LIMIT')
     try:
         from ..research import pdf as pdf_mod
     except ImportError:
@@ -206,7 +286,12 @@ def report(market: str | None = Query(None), idx: int | None = Query(None)) -> F
     # Lock is now RELEASED. Chart rendering & PDF compilation run un-locked.
     stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
     filename = f'BusinessCycle_Report_{market_name}_{stamp}.pdf'
-    output_path = os.path.join(EXPORT_DIR, filename)
+    pdf_fd, output_path = tempfile.mkstemp(
+        suffix='.pdf',
+        prefix=f'BusinessCycle_Report_{market_name}_',
+        dir=EXPORT_DIR,
+    )
+    os.close(pdf_fd)
 
     chart_fd, chart_path = tempfile.mkstemp(suffix='.png', prefix='cycle_chart_')
     os.close(chart_fd)
@@ -217,6 +302,10 @@ def report(market: str | None = Query(None), idx: int | None = Query(None)) -> F
             bundle['market_insights'], bundle['narrative'], bundle['analogues'],
             bundle['deltas'], chart_path, output_path, data_health,
         )
+    except Exception:
+        if os.path.exists(output_path):
+            os.unlink(output_path)
+        raise
     finally:
         if os.path.exists(chart_path):
             os.unlink(chart_path)
@@ -225,8 +314,13 @@ def report(market: str | None = Query(None), idx: int | None = Query(None)) -> F
 
 
 @app.get('/api/chart.png')
-def chart_png(market: str | None = Query(None), idx: int | None = Query(None)) -> FileResponse:
+def chart_png(
+    request: Request,
+    market: str | None = Query(None),
+    idx: int | None = Query(None),
+) -> FileResponse:
     """Server-rendered PNG of the cycle chart, for sharing or embedding."""
+    _enforce_rate_limit(request, 'report', default_limit=10, env_var='REPORT_RATE_LIMIT')
     render_cycle_png_func = _get_render_cycle_png()
     with STORE.session(market) as snapshot:
         frame_idx = snapshot.clamp(idx)
@@ -235,15 +329,30 @@ def chart_png(market: str | None = Query(None), idx: int | None = Query(None)) -
     # Lock is now RELEASED. Render PNG un-locked.
     fd, path = tempfile.mkstemp(suffix='.png', prefix='cycle_')
     os.close(fd)
-    render_cycle_png_func(snapshot, frame_idx, path, projection)
+    try:
+        render_cycle_png_func(snapshot, frame_idx, path, projection)
+    except Exception:
+        if os.path.exists(path):
+            os.unlink(path)
+        raise
     filename = f'cycle_{snapshot.market}_{frame_idx}.png'
 
     return FileResponse(path, media_type='image/png', filename=filename, background=BackgroundTask(os.unlink, path))
 
 
 @app.post('/api/cache/clear')
-def clear_cache(market: str | None = Query(None)) -> JSONResponse:
+def clear_cache(request: Request, market: str | None = Query(None)) -> JSONResponse:
     """Drop cached market snapshots so the next request refetches upstream data."""
+    _enforce_rate_limit(request, 'cache_clear', default_limit=5, env_var='CACHE_CLEAR_RATE_LIMIT')
+    expected_token = os.getenv('CACHE_CLEAR_TOKEN', '').strip()
+    if expected_token:
+        supplied = request.headers.get('x-admin-token', '').strip()
+        if not supplied:
+            auth = request.headers.get('authorization', '')
+            if auth.lower().startswith('bearer '):
+                supplied = auth[7:].strip()
+        if not supplied or not hmac.compare_digest(supplied, expected_token):
+            raise HTTPException(status_code=403, detail='Forbidden: valid cache-clear token required.')
     resolved = normalize_market(market) if market else None
     return ok({'cleared': STORE.invalidate(resolved)})
 

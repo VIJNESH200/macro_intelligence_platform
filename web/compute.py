@@ -217,7 +217,8 @@ def _compute_bundle(snapshot: MarketSnapshot, idx: int, selected: list[str]) -> 
     transitions = transition_mod.compute_transition_matrix(df_sliced)
     forecast = ForecastingEngine.project(df, frame, config, analogues, data.get('macro_contrib'))
     scenarios = ScenarioEngine.generate_scenarios(
-        forecast, transitions, analogues, data['quadrant'], config
+        forecast, transitions, analogues, data['quadrant'], config,
+        macro_contrib=data.get('macro_contrib')
     )
 
     data['transition_matrix'] = transitions

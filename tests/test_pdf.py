@@ -53,7 +53,7 @@ class TestPDF(unittest.TestCase):
 
         trans_matrix = compute_transition_matrix(df.iloc[:idx+1])
         forecast_result = ForecastingEngine.project(df, idx, CONFIG, analogues, data.get('macro_contrib'))
-        scenarios = ScenarioEngine.generate_scenarios(forecast_result, trans_matrix, analogues, data['quadrant'], CONFIG)
+        scenarios = ScenarioEngine.generate_scenarios(forecast_result, trans_matrix, analogues, data['quadrant'], CONFIG, macro_contrib=data.get('macro_contrib'))
 
         data['transition_matrix'] = trans_matrix
         data['forecast'] = forecast_result

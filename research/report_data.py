@@ -10,7 +10,8 @@ import numpy as np
 
 
 def extract_report_data(df, config: dict, plot_elements: dict,
-                        current_frame: int, market_series_config: dict) -> dict:
+                        current_frame: int, market_series_config: dict,
+                        macro_series_config: dict | None = None) -> dict:
     """Extract a flat data dictionary from the DataFrame at a given frame index.
 
     Returns a dict with date, indicator metadata, health/momentum values,
@@ -85,10 +86,13 @@ def extract_report_data(df, config: dict, plot_elements: dict,
         from analytics.research_engine import ResearchEngine
     
     # 4. Phase 2 Macro Drivers
-    macro_eval = MacroIntelligenceEngine.evaluate_indicators(df, idx)
-    macro_contrib = MacroIntelligenceEngine.assign_contribution(df, idx)
+    macro_contrib = MacroIntelligenceEngine.assign_contribution(
+        df, idx, macro_series=macro_series_config
+    )
     macro_shifts = MacroIntelligenceEngine.detect_regime_shifts(df, idx)
-    research_narrative = ResearchEngine.generate_insights(df, idx)
+    research_narrative = ResearchEngine.generate_insights(
+        df, idx, macro_series=macro_series_config
+    )
 
     data = {
         'date': curr_row.name.strftime('%b %Y'),

@@ -18,6 +18,8 @@ class DataBundle:
     data_health: dict[str, dict]
     as_of: str
     config: dict = field(default_factory=dict)
+    market_series: dict[str, Any] | None = None
+    macro_series: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -53,6 +55,7 @@ class ForecastResult:
     projected_path: list[tuple[float, float]]
     confidence_band: dict[str, Any]
     residual_std: dict[str, float]
+    data_mode: str = 'unknown'
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -63,6 +66,7 @@ class ForecastResult:
             'conviction': self.conviction,
             'model_version': self.model_version,
             'data_health': self.data_health,
+            'data_mode': self.data_mode,
             'projected_path': self.projected_path,
             'confidence_band': self.confidence_band,
             'residual_std': self.residual_std

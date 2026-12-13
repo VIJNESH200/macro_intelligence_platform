@@ -6,7 +6,6 @@ Opens docs/live_track_record.csv in append-only mode ('a')
 and appends a structured forecast row without modifying historical entries.
 """
 import os
-import sys
 import json
 import csv
 import argparse

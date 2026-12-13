@@ -30,15 +30,15 @@ jobs:
 
       - name: Export India Forecast JSON
         run: |
-          python scripts/export_forecast.py --market INDIA --out docs/latest_forecast_india.json
+          python scripts/export_forecast.py --market INDIA --live --allow-fallback --out docs/latest_forecast_india.json
 
       - name: Export US Forecast JSON
         run: |
-          python scripts/export_forecast.py --market US --out docs/latest_forecast_us.json
+          python scripts/export_forecast.py --market US --live --allow-fallback --out docs/latest_forecast_us.json
 
       - name: Export Legacy Forecast JSON
         run: |
-          python scripts/export_forecast.py --market INDIA --out docs/latest_forecast.json
+          python scripts/export_forecast.py --market INDIA --live --allow-fallback --out docs/latest_forecast.json
 
       - name: Append to Live Track Record Ledger
         run: |
@@ -46,7 +46,7 @@ jobs:
 
       - name: Back-fill Realized Outcomes
         run: |
-          python scripts/backfill_realized.py --ledger docs/live_track_record.csv
+          python scripts/backfill_realized.py --live --allow-fallback --ledger docs/live_track_record.csv
 
       - name: Generate Static HTML Dashboard
         run: |
