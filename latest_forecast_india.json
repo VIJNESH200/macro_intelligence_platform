@@ -1,0 +1,358 @@
+{
+  "as_of": "2026-12-01",
+  "current_regime": "Slowdown",
+  "forecasts": {
+    "3m": {
+      "x": 101.4008,
+      "y": 98.0327,
+      "quadrant": "Slowdown",
+      "conviction": 70.9
+    },
+    "6m": {
+      "x": 100.8869,
+      "y": 97.739,
+      "quadrant": "Slowdown",
+      "conviction": 61.9
+    },
+    "9m": {
+      "x": 100.4614,
+      "y": 97.8669,
+      "quadrant": "Slowdown",
+      "conviction": 52.9
+    }
+  },
+  "signal_contributions": {
+    "momentum": {
+      "x": 100.9784,
+      "y": 96.5753
+    },
+    "analogues": {
+      "x": 100.0274,
+      "y": 98.8953
+    },
+    "macro_drivers": {
+      "x": 100.2418,
+      "y": 98.4936
+    }
+  },
+  "conviction": 61.9,
+  "model_version": "2.5",
+  "data_health": {
+    "India CLI (OECD)": {
+      "value": 102.11,
+      "release_date": "Nov 2026",
+      "source": "FRED API",
+      "last_updated": "Live",
+      "cache_status": "[DELAYED] Delayed"
+    },
+    "ICI": {
+      "value": 5.0,
+      "release_date": "Jun 2026",
+      "source": "ici (Bundled Fallback)",
+      "last_updated": "N/A",
+      "cache_status": "Bundled Fallback",
+      "schema_ok": true
+    },
+    "CPI": {
+      "value": 6.17,
+      "release_date": "Nov 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:36Z",
+      "cache_status": "[DELAYED] Delayed",
+      "schema_ok": true
+    },
+    "Yield 10Y": {
+      "value": 7.28,
+      "release_date": "Nov 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:38Z",
+      "cache_status": "[DELAYED] Delayed",
+      "schema_ok": true
+    },
+    "Yield Short": {
+      "value": 5.88,
+      "release_date": "Nov 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:41Z",
+      "cache_status": "[DELAYED] Delayed",
+      "schema_ok": true
+    },
+    "Yield Spread": {
+      "value": 1.4,
+      "release_date": "Nov 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:46Z",
+      "cache_status": "[DELAYED] Delayed",
+      "schema_ok": true
+    },
+    "Real Policy Rate": {
+      "value": -0.17,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:51Z",
+      "cache_status": "[OK] Fresh",
+      "schema_ok": true
+    },
+    "India 10Y Yield": {
+      "value": 7.28,
+      "release_date": "Nov 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:54Z",
+      "cache_status": "[DELAYED] Delayed",
+      "schema_ok": true
+    },
+    "Sensex": {
+      "value": 76059.77,
+      "release_date": "Jul 2026",
+      "source": "YFINANCE (Bundled Fallback)",
+      "last_updated": "N/A",
+      "cache_status": "Bundled Fallback",
+      "schema_ok": true
+    },
+    "Nifty 50": {
+      "value": 25280.4,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "Nifty Bank": {
+      "value": 62977.1,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "S&P 500": {
+      "value": 7430.93,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "Nasdaq 100": {
+      "value": 28003.51,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "US 10Y Yield": {
+      "value": 5.03,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "USD/INR": {
+      "value": 92.93,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "Gold": {
+      "value": 3646.7,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "Brent Crude": {
+      "value": 90.8,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    },
+    "India VIX": {
+      "value": 12.66,
+      "release_date": "Dec 2026",
+      "source": "live",
+      "last_updated": "2026-12-27T02:59:55Z",
+      "cache_status": "[STALE] Stale",
+      "schema_ok": true
+    }
+  },
+  "data_mode": "live_with_fallback",
+  "projected_path": [
+    [
+      102.08544071409459,
+      98.84736019726341
+    ],
+    [
+      101.77288830487075,
+      98.64846042005229
+    ],
+    [
+      101.58438485980938,
+      98.29107618163356
+    ],
+    [
+      101.40084861217971,
+      98.03267503717777
+    ],
+    [
+      101.22294346578775,
+      97.86633529989675
+    ],
+    [
+      101.0513056354533,
+      97.77432168550246
+    ],
+    [
+      100.88692115092462,
+      97.73895488220093
+    ],
+    [
+      100.73191911567673,
+      97.7492802777803
+    ],
+    [
+      100.58919123194117,
+      97.79502951019052
+    ],
+    [
+      100.46143133146627,
+      97.86685722314873
+    ]
+  ],
+  "confidence_band": {
+    "inner": [
+      {
+        "x": 102.08544071409459,
+        "y": 98.84736019726341,
+        "dx": 0.14867248060895535,
+        "dy": 0.0649980266611568
+      },
+      {
+        "x": 101.77288830487075,
+        "y": 98.64846042005229,
+        "dx": 0.14867248060895535,
+        "dy": 0.0649980266611568
+      },
+      {
+        "x": 101.58438485980938,
+        "y": 98.29107618163356,
+        "dx": 0.21025463842883568,
+        "dy": 0.09192109083169596
+      },
+      {
+        "x": 101.40084861217971,
+        "y": 98.03267503717777,
+        "dx": 0.2575082901020094,
+        "dy": 0.11257988456884004
+      },
+      {
+        "x": 101.22294346578775,
+        "y": 97.86633529989675,
+        "dx": 0.2973449612179107,
+        "dy": 0.1299960533223136
+      },
+      {
+        "x": 101.0513056354533,
+        "y": 97.77432168550246,
+        "dx": 0.33244177302514355,
+        "dy": 0.1453400060176903
+      },
+      {
+        "x": 100.88692115092462,
+        "y": 97.73895488220093,
+        "dx": 0.36417171628576706,
+        "dy": 0.1592119996076511
+      },
+      {
+        "x": 100.73191911567673,
+        "y": 97.7492802777803,
+        "dx": 0.39335041049036856,
+        "dy": 0.1719686142553668
+      },
+      {
+        "x": 100.58919123194117,
+        "y": 97.79502951019052,
+        "dx": 0.42050927685767137,
+        "dy": 0.18384218166339192
+      },
+      {
+        "x": 100.46143133146627,
+        "y": 97.86685722314873,
+        "dx": 0.4460174418268661,
+        "dy": 0.1949940799834704
+      }
+    ],
+    "outer": [
+      {
+        "x": 102.08544071409459,
+        "y": 98.84736019726341,
+        "dx": 0.2840310077305416,
+        "dy": 0.12417533451683685
+      },
+      {
+        "x": 101.77288830487075,
+        "y": 98.64846042005229,
+        "dx": 0.2840310077305416,
+        "dy": 0.12417533451683685
+      },
+      {
+        "x": 101.58438485980938,
+        "y": 98.29107618163356,
+        "dx": 0.4016805032670293,
+        "dy": 0.17561044218592659
+      },
+      {
+        "x": 101.40084861217971,
+        "y": 98.03267503717777,
+        "dx": 0.49195613631428653,
+        "dy": 0.21507798843002274
+      },
+      {
+        "x": 101.22294346578775,
+        "y": 97.86633529989675,
+        "dx": 0.5680620154610831,
+        "dy": 0.2483506690336737
+      },
+      {
+        "x": 101.0513056354533,
+        "y": 97.77432168550246,
+        "dx": 0.6351126410032593,
+        "dy": 0.27766448910842323
+      },
+      {
+        "x": 100.88692115092462,
+        "y": 97.73895488220093,
+        "dx": 0.6957310400683311,
+        "dy": 0.30416620820566176
+      },
+      {
+        "x": 100.73191911567673,
+        "y": 97.7492802777803,
+        "dx": 0.7514754110860773,
+        "dy": 0.3285370540998052
+      },
+      {
+        "x": 100.58919123194117,
+        "y": 97.79502951019052,
+        "dx": 0.8033610065340586,
+        "dy": 0.35122088437185317
+      },
+      {
+        "x": 100.46143133146627,
+        "y": 97.86685722314873,
+        "dx": 0.8520930231916247,
+        "dy": 0.3725260035505106
+      }
+    ]
+  },
+  "residual_std": {
+    "x": 0.2218992247894856,
+    "y": 0.09701198009127879
+  }
+}
